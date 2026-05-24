@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/Frontend/" />
+  <Project Path="RentalProperty.API/RentalProperty.API.csproj" />
+  <Project Path="RentalProperty.Application/RentalProperty.Application.csproj" />
+  <Project Path="RentalProperty.Domain/RentalProperty.Domain.csproj" />
+  <Project Path="RentalProperty.Infrastructure/RentalProperty.Infrastructure.csproj" />
+</Solution>

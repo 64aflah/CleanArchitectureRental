@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Bookings - Rental Property Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-light">
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">🏠 Rental Property App</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="properties.html">Browse Properties</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="booking.html">My Bookings</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                            <span id="userName">User</span>
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="userDropdown">
+                            <li><a class="dropdown-item" href="#" onclick="logout()">Logout</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mt-5">
+        <h1 class="mb-4">My Bookings</h1>
+
+        <!-- Bookings Table -->
+        <div class="card shadow">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Property</th>
+                            <th>Move-in Date</th>
+                            <th>Move-out Date</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bookingsTableBody">
+                        <!-- Bookings will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- No Bookings Message -->
+        <div id="noBookingsMessage" class="alert alert-info mt-3" style="display:none;">
+            You haven't made any bookings yet. <a href="properties.html">Browse properties</a> to get started!
+        </div>
+    </div>
+
+    <!-- Booking Details Modal -->
+    <div class="modal fade" id="bookingDetailsModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Booking Details</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="bookingDetails"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-danger" id="cancelBookingBtn" style="display:none;" onclick="cancelBooking()">Cancel Booking</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Messages -->
+    <div id="alertContainer"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentBookingId = null;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            const user = JSON.parse(localStorage.getItem('user'));
+            if (!user) {
+                window.location.href = 'login.html';
+                return;
+            }
+            document.getElementById('userName').textContent = user.name;
+            loadMyBookings();
+        });
+
+        // Load user's bookings
+        async function loadMyBookings() {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('http://localhost:5000/api/booking/renter/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    displayBookings(data.data);
+                } else {
+                    showAlert('Error', data.message, 'danger');
+                }
+            } catch (error) {
+                showAlert('Error', 'Failed to load bookings: ' + error.message, 'danger');
+            }
+        }
+
+        // Display bookings in table
+        function displayBookings(bookings) {
+            const tbody = document.getElementById('bookingsTableBody');
+            const noBookingsMsg = document.getElementById('noBookingsMessage');
+
+            if (!bookings || bookings.length === 0) {
+                tbody.innerHTML = '';
+                noBookingsMsg.style.display = 'block';
+                return;
+            }
+
+            noBookingsMsg.style.display = 'none';
+            tbody.innerHTML = bookings.map(booking => `
+                <tr>
+                    <td><strong>${booking.propertyTitle}</strong></td>
+                    <td>${new Date(booking.moveInDate).toLocaleDateString()}</td>
+                    <td>${new Date(booking.moveOutDate).toLocaleDateString()}</td>
+                    <td>
+                        <span class="badge bg-${getStatusColor(booking.status)}">
+                            ${booking.status}
+                        </span>
+                    </td>
+                    <td>${new Date(booking.createdAt).toLocaleDateString()}</td>
+                    <td>
+                        <button class="btn btn-sm btn-info" onclick="viewBookingDetails(${booking.id}, ${JSON.stringify(booking).replace(/"/g, '&quot;')})">
+                            View
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Get status color
+        function getStatusColor(status) {
+            const colors = {
+                'Pending': 'warning',
+                'Approved': 'success',
+                'Rejected': 'danger',
+                'Cancelled': 'secondary'
+            };
+            return colors[status] || 'secondary';
+        }
+
+        // View booking details
+        function viewBookingDetails(id, booking) {
+            currentBookingId = id;
+            const details = `
+                <p><strong>Property:</strong> ${booking.propertyTitle}</p>
+                <p><strong>Move-in:</strong> ${new Date(booking.moveInDate).toLocaleDateString()}</p>
+                <p><strong>Move-out:</strong> ${new Date(booking.moveOutDate).toLocaleDateString()}</p>
+                <p><strong>Status:</strong> <span class="badge bg-${getStatusColor(booking.status)}">${booking.status}</span></p>
+                <p><strong>Notes:</strong> ${booking.notes || 'N/A'}</p>
+                <p><strong>Created:</strong> ${new Date(booking.createdAt).toLocaleDateString()}</p>
+            `;
+            document.getElementById('bookingDetails').innerHTML = details;
+
+            // Show cancel button only for pending bookings
+            const cancelBtn = document.getElementById('cancelBookingBtn');
+            cancelBtn.style.display = booking.status === 'Pending' ? 'inline-block' : 'none';
+
+            new bootstrap.Modal(document.getElementById('bookingDetailsModal')).show();
+        }
+
+        // Cancel booking
+        async function cancelBooking() {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch(`http://localhost:5000/api/booking/${currentBookingId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showAlert('Success', 'Booking cancelled successfully!', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('bookingDetailsModal')).hide();
+                    loadMyBookings();
+                } else {
+                    showAlert('Error', data.message, 'danger');
+                }
+            } catch (error) {
+                showAlert('Error', 'Failed to cancel booking: ' + error.message, 'danger');
+            }
+        }
+
+        function showAlert(title, message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            alertContainer.innerHTML = `
+                <div class="alert alert-${type} alert-dismissible fade show m-3" role="alert">
+                    <strong>${title}:</strong> ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+    </script>
+</body>
+</html>

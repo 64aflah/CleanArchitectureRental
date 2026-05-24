@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browse Properties - Rental Property Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-light">
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">🏠 Rental Property App</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="properties.html">Browse Properties</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="booking.html">My Bookings</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                            <span id="userName">User</span>
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="userDropdown">
+                            <li><a class="dropdown-item" href="#" onclick="logout()">Logout</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mt-5">
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <h1>Available Properties</h1>
+            </div>
+            <div class="col-md-6 text-end">
+                <input type="text" class="form-control" id="searchInput" placeholder="Search properties...">
+            </div>
+        </div>
+
+        <!-- Properties Grid -->
+        <div class="row" id="propertiesContainer">
+            <!-- Properties will be loaded here by JavaScript -->
+        </div>
+    </div>
+
+    <!-- Property Detail Modal -->
+    <div class="modal fade" id="propertyModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="propertyTitle"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <img id="propertyImage" src="" alt="Property" class="img-fluid mb-3">
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Price:</strong> $<span id="propertyPrice"></span>/month</p>
+                            <p><strong>Address:</strong> <span id="propertyAddress"></span></p>
+                            <p><strong>Type:</strong> <span id="propertyType"></span></p>
+                            <p><strong>Bedrooms:</strong> <span id="propertyBedrooms"></span></p>
+                            <p><strong>Bathrooms:</strong> <span id="propertyBathrooms"></span></p>
+                            <p><strong>Description:</strong> <span id="propertyDescription"></span></p>
+                            <p><strong>Owner:</strong> <span id="propertyOwner"></span></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal" onclick="bookProperty()">Book Now</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Booking Modal -->
+    <div class="modal fade" id="bookingModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Book Property</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="bookingForm">
+                        <div class="mb-3">
+                            <label for="moveInDate" class="form-label">Move-in Date</label>
+                            <input type="date" class="form-control" id="moveInDate" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="moveOutDate" class="form-label">Move-out Date</label>
+                            <input type="date" class="form-control" id="moveOutDate" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Notes</label>
+                            <textarea class="form-control" id="notes" rows="3" placeholder="Any additional information..."></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="submitBooking()">Submit Booking</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Messages -->
+    <div id="alertContainer"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        let currentPropertyId = null;
+        let properties = [];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            const user = JSON.parse(localStorage.getItem('user'));
+            if (!user) {
+                window.location.href = 'login.html';
+                return;
+            }
+            document.getElementById('userName').textContent = user.name;
+            loadProperties();
+        });
+
+        // Load properties
+        async function loadProperties() {
+            try {
+                const response = await fetch('http://localhost:5000/api/property/active');
+                const data = await response.json();
+
+                if (data.success) {
+                    properties = data.data;
+                    displayProperties(properties);
+                } else {
+                    showAlert('Error', data.message, 'danger');
+                }
+            } catch (error) {
+                showAlert('Error', 'Failed to load properties: ' + error.message, 'danger');
+            }
+        }
+
+        // Display properties
+        function displayProperties(props) {
+            const container = document.getElementById('propertiesContainer');
+            container.innerHTML = '';
+
+            props.forEach(prop => {
+                container.innerHTML += `
+                    <div class="col-md-4 mb-4">
+                        <div class="card h-100 shadow-sm">
+                            <img src="${prop.imageUrl || 'https://via.placeholder.com/300x200'}" class="card-img-top" alt="Property">
+                            <div class="card-body">
+                                <h5 class="card-title">${prop.title}</h5>
+                                <p class="card-text"><strong>$${prop.price}/month</strong></p>
+                                <p class="card-text small text-muted">${prop.address}</p>
+                                <p class="card-text small">
+                                    🛏️ ${prop.bedrooms} Bed | 🚿 ${prop.bathrooms} Bath | ${prop.propertyType}
+                                </p>
+                                <button class="btn btn-primary btn-sm w-100" onclick="viewProperty(${prop.id}, ${JSON.stringify(prop).replace(/"/g, '&quot;')})">
+                                    View Details
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // View property details
+        function viewProperty(id, prop) {
+            currentPropertyId = id;
+            document.getElementById('propertyTitle').textContent = prop.title;
+            document.getElementById('propertyImage').src = prop.imageUrl || 'https://via.placeholder.com/400x300';
+            document.getElementById('propertyPrice').textContent = prop.price;
+            document.getElementById('propertyAddress').textContent = prop.address;
+            document.getElementById('propertyType').textContent = prop.propertyType;
+            document.getElementById('propertyBedrooms').textContent = prop.bedrooms;
+            document.getElementById('propertyBathrooms').textContent = prop.bathrooms;
+            document.getElementById('propertyDescription').textContent = prop.description;
+            document.getElementById('propertyOwner').textContent = prop.ownerName;
+
+            new bootstrap.Modal(document.getElementById('propertyModal')).show();
+        }
+
+        // Book property
+        function bookProperty() {
+            document.getElementById('bookingForm').reset();
+            new bootstrap.Modal(document.getElementById('bookingModal')).show();
+        }
+
+        // Submit booking
+        async function submitBooking() {
+            const token = localStorage.getItem('token');
+            const moveInDate = document.getElementById('moveInDate').value;
+            const moveOutDate = document.getElementById('moveOutDate').value;
+            const notes = document.getElementById('notes').value;
+
+            if (!moveInDate || !moveOutDate) {
+                showAlert('Error', 'Please select both dates', 'danger');
+                return;
+            }
+
+            try {
+                const response = await fetch('http://localhost:5000/api/booking', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        propertyId: currentPropertyId,
+                        moveInDate: new Date(moveInDate).toISOString(),
+                        moveOutDate: new Date(moveOutDate).toISOString(),
+                        notes
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showAlert('Success', 'Booking created successfully!', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('bookingModal')).hide();
+                    bootstrap.Modal.getInstance(document.getElementById('propertyModal')).hide();
+                } else {
+                    showAlert('Error', data.message, 'danger');
+                }
+            } catch (error) {
+                showAlert('Error', 'Booking failed: ' + error.message, 'danger');
+            }
+        }
+
+        // Search properties
+        document.getElementById('searchInput')?.addEventListener('keyup', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filtered = properties.filter(p => 
+                p.title.toLowerCase().includes(searchTerm) || 
+                p.address.toLowerCase().includes(searchTerm)
+            );
+            displayProperties(filtered);
+        });
+
+        function showAlert(title, message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            alertContainer.innerHTML = `
+                <div class="alert alert-${type} alert-dismissible fade show m-3" role="alert">
+                    <strong>${title}:</strong> ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Rental Property Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-light">
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">🏠 Admin Panel</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="admin-dashboard.html">Dashboard</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                            <span id="userName">Admin</span>
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="userDropdown">
+                            <li><a class="dropdown-item" href="#" onclick="logout()">Logout</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container-fluid mt-4">
+        <!-- Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card text-white bg-primary shadow">
+                    <div class="card-body">
+                        <h3 id="userCount">0</h3>
+                        <p class="mb-0">Total Users</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-success shadow">
+                    <div class="card-body">
+                        <h3 id="propertyCount">0</h3>
+                        <p class="mb-0">Total Properties</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-warning shadow">
+                    <div class="card-body">
+                        <h3 id="bookingCount">0</h3>
+                        <p class="mb-0">Total Bookings</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-info shadow">
+                    <div class="card-body">
+                        <h3 id="pendingCount">0</h3>
+                        <p class="mb-0">Pending Bookings</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-tabs mb-4" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link active" data-bs-toggle="tab" href="#usersTab">Users</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#propertiesTab">Properties</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#bookingsTab">Bookings</a>
+            </li>
+        </ul>
+
+        <!-- Tab Content -->
+        <div class="tab-content">
+            <!-- Users Tab -->
+            <div id="usersTab" class="tab-pane fade show active">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody">
+                            <!-- Users will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Properties Tab -->
+            <div id="propertiesTab" class="tab-pane fade">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Title</th>
+                                <th>Owner</th>
+                                <th>Price</th>
+                                <th>Address</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="propertiesTableBody">
+                            <!-- Properties will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Bookings Tab -->
+            <div id="bookingsTab" class="tab-pane fade">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Property</th>
+                                <th>Renter</th>
+                                <th>Move-in</th>
+                                <th>Move-out</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bookingsTableBody">
+                            <!-- Bookings will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Messages -->
+    <div id="alertContainer"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            const user = JSON.parse(localStorage.getItem('user'));
+            if (!user) {
+                window.location.href = 'login.html';
+                return;
+            }
+            if (user.role !== 'Admin') {
+                window.location.href = 'properties.html';
+                return;
+            }
+            document.getElementById('userName').textContent = user.name;
+            loadAdminDashboard();
+        });
+
+        // Load admin dashboard
+        async function loadAdminDashboard() {
+            const token = localStorage.getItem('token');
+            try {
+                // Load statistics
+                const statsResponse = await fetch('http://localhost:5000/api/admin/statistics', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const statsData = await statsResponse.json();
+                if (statsData.success) {
+                    const stats = statsData.data;
+                    document.getElementById('userCount').textContent = stats.totalUsers;
+                    document.getElementById('propertyCount').textContent = stats.totalProperties;
+                    document.getElementById('bookingCount').textContent = stats.totalBookings;
+                    document.getElementById('pendingCount').textContent = stats.pendingBookings;
+                }
+
+                // Load users
+                await loadUsers();
+                // Load properties
+                await loadProperties();
+                // Load bookings
+                await loadBookings();
+            } catch (error) {
+                showAlert('Error', 'Failed to load dashboard: ' + error.message, 'danger');
+            }
+        }
+
+        // Load users
+        async function loadUsers() {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('http://localhost:5000/api/admin/users', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    displayUsers(data.data);
+                }
+            } catch (error) {
+                console.error('Failed to load users:', error);
+            }
+        }
+
+        // Display users
+        function displayUsers(users) {
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = users.map(user => `
+                <tr>
+                    <td>${user.id}</td>
+                    <td>${user.name}</td>
+                    <td>${user.email}</td>
+                    <td><span class="badge bg-info">${user.role}</span></td>
+                    <td>
+                        <span class="badge bg-${user.isActive ? 'success' : 'danger'}">
+                            ${user.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                    </td>
+                    <td>${new Date(user.createdAt).toLocaleDateString()}</td>
+                    <td>
+                        <button class="btn btn-sm btn-warning" onclick="toggleUserStatus(${user.id}, ${!user.isActive})">
+                            ${user.isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Load properties
+        async function loadProperties() {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('http://localhost:5000/api/admin/properties', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    displayProperties(data.data);
+                }
+            } catch (error) {
+                console.error('Failed to load properties:', error);
+            }
+        }
+
+        // Display properties
+        function displayProperties(properties) {
+            const tbody = document.getElementById('propertiesTableBody');
+            tbody.innerHTML = properties.map(prop => `
+                <tr>
+                    <td>${prop.id}</td>
+                    <td>${prop.title}</td>
+                    <td>${prop.ownerName}</td>
+                    <td>$${prop.price}</td>
+                    <td>${prop.address.substring(0, 30)}...</td>
+                    <td>
+                        <span class="badge bg-${prop.isActive ? 'success' : 'danger'}">
+                            ${prop.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                    </td>
+                    <td>${new Date(prop.createdAt).toLocaleDateString()}</td>
+                    <td>
+                        <button class="btn btn-sm btn-warning" onclick="togglePropertyStatus(${prop.id}, ${!prop.isActive})">
+                            ${prop.isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Load bookings
+        async function loadBookings() {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('http://localhost:5000/api/admin/bookings', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    displayBookings(data.data);
+                }
+            } catch (error) {
+                console.error('Failed to load bookings:', error);
+            }
+        }
+
+        // Display bookings
+        function displayBookings(bookings) {
+            const tbody = document.getElementById('bookingsTableBody');
+            tbody.innerHTML = bookings.map(booking => `
+                <tr>
+                    <td>${booking.id}</td>
+                    <td>${booking.propertyTitle}</td>
+                    <td>${booking.renterName}</td>
+                    <td>${new Date(booking.moveInDate).toLocaleDateString()}</td>
+                    <td>${new Date(booking.moveOutDate).toLocaleDateString()}</td>
+                    <td><span class="badge bg-${getStatusColor(booking.status)}">${booking.status}</span></td>
+                    <td>${new Date(booking.createdAt).toLocaleDateString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Toggle user status
+        async function toggleUserStatus(id, isActive) {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch(`http://localhost:5000/api/admin/users/${id}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(isActive)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showAlert('Success', 'User status updated!', 'success');
+                    loadUsers();
+                }
+            } catch (error) {
+                showAlert('Error', 'Failed to update user: ' + error.message, 'danger');
+            }
+        }
+
+        // Toggle property status
+        async function togglePropertyStatus(id, isActive) {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch(`http://localhost:5000/api/property/${id}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ id, isActive })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showAlert('Success', 'Property status updated!', 'success');
+                    loadProperties();
+                }
+            } catch (error) {
+                showAlert('Error', 'Failed to update property: ' + error.message, 'danger');
+            }
+        }
+
+        function getStatusColor(status) {
+            const colors = {
+                'Pending': 'warning',
+                'Approved': 'success',
+                'Rejected': 'danger',
+                'Cancelled': 'secondary'
+            };
+            return colors[status] || 'secondary';
+        }
+
+        function showAlert(title, message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            alertContainer.innerHTML = `
+                <div class="alert alert-${type} alert-dismissible fade show m-3" role="alert">
+                    <strong>${title}:</strong> ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+    </script>
+</body>
+</html>
